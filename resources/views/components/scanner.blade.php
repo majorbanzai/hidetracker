@@ -9,10 +9,10 @@
     <template x-teleport="body">
         <div x-show="open" x-cloak class="fixed inset-0 z-50 flex flex-col bg-black" @keydown.escape.window="stop()">
             <div class="safe-top relative flex-1 overflow-hidden">
-                <video x-ref="video" playsinline muted class="absolute inset-0 size-full object-cover"></video>
+                <video x-ref="video" autoplay playsinline muted class="absolute inset-0 size-full object-cover"></video>
                 {{-- Aiming guide: tall box since the seal barcodes run vertically --}}
                 <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
-                    <div class="h-2/3 max-h-96 w-2/3 max-w-72 rounded-2xl border-4 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,.35)]"></div>
+                    <div class="h-2/3 max-h-96 w-2/3 max-w-72 rounded-2xl border-4 border-white/80 shadow-lg"></div>
                 </div>
                 <p class="absolute inset-x-0 top-6 text-center text-sm font-medium text-white drop-shadow">Fill the box with the barcode</p>
                 <template x-if="error">

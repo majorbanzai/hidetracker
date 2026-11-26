@@ -47,8 +47,19 @@ export default function scanner() {
                 if (!this.open) return stream.getTracks().forEach((t) => t.stop());
 
                 this.stream = stream;
+                // Make sure the overlay is actually displayed before attaching the stream:
+                // iOS Safari won't paint a video that started playing while display:none.
+                await this.$nextTick();
+                await new Promise((r) => requestAnimationFrame(r));
+
                 const video = this.$refs.video;
+                // iOS needs these set as attributes/properties before srcObject, not just in markup.
+                video.setAttribute('autoplay', '');
+                video.setAttribute('playsinline', '');
+                video.setAttribute('webkit-playsinline', '');
+                video.muted = true;
                 video.srcObject = stream;
+                await new Promise((r) => (video.readyState >= 1 ? r() : video.addEventListener('loadedmetadata', r, { once: true })));
                 await video.play();
 
                 const track = stream.getVideoTracks()[0];
