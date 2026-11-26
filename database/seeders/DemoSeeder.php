@@ -5,13 +5,18 @@ namespace Database\Seeders;
 use App\Models\Batch;
 use App\Models\Customer;
 use App\Models\Status;
+use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 /** Local development sample data: php artisan db:seed --class=DemoSeeder */
 class DemoSeeder extends Seeder
 {
     public function run(): void
     {
+        // Local-only dev login. Production logins are created with `php artisan shop:login`.
+        User::updateOrCreate(['email' => 'shop@example.test'], ['name' => 'Shop', 'password' => Hash::make('password1234')]);
+
         $status = fn (string $type, string $name) => Status::where('item_type', $type)->where('name', $name)->value('id');
         $tag = 17500;
 
