@@ -69,6 +69,7 @@ export default function scanner() {
                     track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
                 }
 
+                this.preview(video);
                 this.loop(detector, video);
             } catch (e) {
                 console.error('[scanner]', e);
@@ -97,6 +98,27 @@ export default function scanner() {
                 setTimeout(tick, 120);
             };
             tick();
+        },
+
+        // Paint camera frames onto a canvas ourselves. On iOS (seen on 27.2) the <video> element
+        // can render black even though its frames are readable, so we never rely on it for display.
+        preview(video) {
+            const canvas = this.$refs.preview;
+            const ctx = canvas.getContext('2d', { alpha: false });
+            const draw = () => {
+                if (!this.stream) return;
+                const w = video.videoWidth;
+                const h = video.videoHeight;
+                if (w && h) {
+                    if (canvas.width !== w || canvas.height !== h) {
+                        canvas.width = w;
+                        canvas.height = h;
+                    }
+                    ctx.drawImage(video, 0, 0, w, h);
+                }
+                requestAnimationFrame(draw);
+            };
+            requestAnimationFrame(draw);
         },
 
         found(hit) {

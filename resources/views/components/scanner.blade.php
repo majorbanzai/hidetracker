@@ -10,6 +10,7 @@
         <div x-show="open" x-cloak class="fixed inset-0 z-50 flex flex-col bg-black" @keydown.escape.window="stop()">
             <div class="safe-top relative flex-1 overflow-hidden">
                 <video x-ref="video" autoplay playsinline muted class="absolute inset-0 size-full object-cover"></video>
+                <canvas x-ref="preview" class="absolute inset-0 size-full object-cover"></canvas>
                 {{-- Aiming guide: tall box since the seal barcodes run vertically --}}
                 <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
                     <div class="h-2/3 max-h-96 w-2/3 max-w-72 rounded-2xl border-4 border-white/80 shadow-lg"></div>
