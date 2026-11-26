@@ -112,6 +112,9 @@ class WorkflowTest extends TestCase
         $this->get('/tags/00017522')->assertRedirect(route('items.show', $item));
         $this->get('/tags/00099999')->assertRedirect(route('intake', ['tag' => '00099999']));
         $this->get('/intake?tag=00099999')->assertSee('00099999');
+
+        // Back-to-back unknown scans: the banner must show the latest tag only.
+        $this->followingRedirects()->get('/tags/00088888')->assertSee('Tag <span class="font-mono font-semibold">00088888', false)->assertDontSee('00099999');
     }
 
     public function test_status_changes_are_logged_and_pickup_is_recorded(): void

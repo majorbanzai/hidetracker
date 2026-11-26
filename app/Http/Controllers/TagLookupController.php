@@ -14,7 +14,6 @@ class TagLookupController extends Controller
 
         return $item
             ? redirect()->route('items.show', $item)
-            : redirect()->route('intake', ['tag' => Item::normalizeTag($tag)])
-                ->with('notice', "Tag {$tag} isn’t in the system yet — start a new intake with it.");
+            : redirect()->route('intake', ['tag' => Item::normalizeTag($tag)]);
     }
 }

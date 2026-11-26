@@ -1,6 +1,12 @@
 <div>
     <h1 class="mb-4 text-2xl font-bold">{{ $batch ? 'Add items to '.$batch->label() : 'New intake' }}</h1>
 
+    @if ($scannedTag)
+        <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Tag <span class="font-mono font-semibold">{{ $scannedTag }}</span> isn’t in the system yet. Check it in below.
+        </div>
+    @endif
+
     <form wire:submit="save" class="space-y-6">
         {{-- Hunter --}}
         <section class="card space-y-3">

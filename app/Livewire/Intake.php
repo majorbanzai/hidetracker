@@ -49,6 +49,9 @@ class Intake extends Component
     /** Photos per item row: photos[rowIndex] = [TemporaryUploadedFile, ...] */
     public array $photos = [];
 
+    /** Unknown tag this intake was opened from (via scan/lookup), for the banner. */
+    public ?string $scannedTag = null;
+
     public function mount(): void
     {
         $this->receivedOn = today()->toDateString();
@@ -58,7 +61,8 @@ class Intake extends Component
             $this->customerId = $batch->customer_id;
         }
 
-        $this->addItem(request()->query('tag'));
+        $this->scannedTag = Item::normalizeTag(request()->query('tag')) ?: null;
+        $this->addItem($this->scannedTag);
     }
 
     public function addItem(?string $tag = null): void
