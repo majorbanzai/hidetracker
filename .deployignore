@@ -1,7 +1,6 @@
 .git/
 .env
 .env.*
-!.env.production.example
 node_modules/
 vendor/
 storage/
@@ -11,3 +10,4 @@ public/storage
 database/database.sqlite
 .phpunit.result.cache
 .DS_Store
+.dh-diag
