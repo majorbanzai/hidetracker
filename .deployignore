@@ -1,0 +1,13 @@
+.git/
+.env
+.env.*
+!.env.production.example
+node_modules/
+vendor/
+storage/
+bootstrap/cache/*.php
+public/hot
+public/storage
+database/database.sqlite
+.phpunit.result.cache
+.DS_Store

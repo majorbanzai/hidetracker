@@ -1,0 +1,194 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Livewire\BatchShow;
+use App\Livewire\Intake;
+use App\Livewire\ItemShow;
+use App\Livewire\Ready;
+use App\Livewire\Settings;
+use App\Models\Batch;
+use App\Models\Customer;
+use App\Models\Item;
+use App\Models\Status;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class WorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('photos');
+        $this->actingAs(User::factory()->create());
+    }
+
+    private function makeItem(string $tag = '00017522', string $type = 'hide', string $statusName = 'Received'): Item
+    {
+        $batch = Batch::create(['customer_id' => Customer::create(['name' => 'Dale Hunter', 'phone' => '(406) 555-0101'])->id, 'received_on' => today()]);
+
+        return $batch->items()->create([
+            'tag_number' => $tag,
+            'item_type' => $type,
+            'species' => 'Elk',
+            'price_cents' => 25000,
+            'status_id' => Status::where('item_type', $type)->where('name', $statusName)->value('id'),
+        ]);
+    }
+
+    public function test_guests_are_sent_to_login(): void
+    {
+        auth()->logout();
+        $this->get('/')->assertRedirect('/login');
+        $this->get('/login')->assertOk()->assertSee('Sign in');
+    }
+
+    public function test_every_page_renders(): void
+    {
+        $item = $this->makeItem();
+
+        foreach (['/', '/board', '/ready', '/intake', '/customers', '/settings',
+            "/customers/{$item->batch->customer_id}", "/batches/{$item->batch_id}", "/items/{$item->id}"] as $url) {
+            $this->get($url)->assertOk();
+        }
+    }
+
+    public function test_intake_creates_customer_batch_items_photos_and_deposit(): void
+    {
+        Livewire::test(Intake::class)
+            ->call('startNewCustomer')
+            ->set('customer.name', 'Dale Hunter')
+            ->set('customer.phone', '(406) 555-0101')
+            ->set('items.0.tag', '00017522')
+            ->set('items.0.species', 'Whitetail deer')
+            ->set('items.0.price', '$150')
+            ->set('photos.0', [UploadedFile::fake()->image('hide.jpg', 3000, 2000)])
+            ->call('addItem')
+            ->assertSet('items.1.tag', '00017523') // suggests the next sequential tag
+            ->set('items.1.item_type', 'skull')
+            ->set('items.1.price', '95.50')
+            ->set('deposit', '100')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect();
+
+        $customer = Customer::sole();
+        $this->assertSame('4065550101', $customer->phone);
+
+        $batch = Batch::with('items.status', 'payments')->sole();
+        $this->assertCount(2, $batch->items);
+        $this->assertSame(24550, $batch->totalCents());
+        $this->assertSame(14550, $batch->balanceCents());
+        $this->assertSame('Received', $batch->items[0]->status->name);
+        $this->assertSame('skull', $batch->items[1]->item_type);
+
+        $photo = $batch->items[0]->photos()->sole();
+        Storage::disk('photos')->assertExists($photo->path);
+        [$w] = getimagesizefromstring(Storage::disk('photos')->get($photo->path));
+        $this->assertSame(2000, $w, 'photo is downsized');
+    }
+
+    public function test_intake_rejects_duplicate_tags(): void
+    {
+        $this->makeItem('00017522');
+
+        Livewire::test(Intake::class)
+            ->call('selectCustomer', Customer::sole()->id)
+            ->set('items.0.tag', '00017522')
+            ->call('save')
+            ->assertHasErrors(['items.0.tag' => 'unique']);
+    }
+
+    public function test_tag_lookup_opens_item_or_starts_intake(): void
+    {
+        $item = $this->makeItem('00017522');
+
+        $this->get('/tags/00017522')->assertRedirect(route('items.show', $item));
+        $this->get('/tags/00099999')->assertRedirect(route('intake', ['tag' => '00099999']));
+        $this->get('/intake?tag=00099999')->assertSee('00099999');
+    }
+
+    public function test_status_changes_are_logged_and_pickup_is_recorded(): void
+    {
+        $item = $this->makeItem();
+        $ready = Status::where('item_type', 'hide')->where('stage', 'ready')->sole();
+
+        Livewire::test(ItemShow::class, ['item' => $item])->call('setStatus', $ready->id);
+
+        $this->assertSame($ready->id, $item->fresh()->status_id);
+        $this->assertDatabaseHas('item_events', ['item_id' => $item->id, 'status_id' => $ready->id]);
+
+        Livewire::test(Ready::class)->assertSee('Dale Hunter')->call('pickUp', $item->batch_id);
+
+        $item->refresh();
+        $this->assertTrue($item->status->isDone());
+        $this->assertNotNull($item->picked_up_at);
+    }
+
+    public function test_cannot_set_status_of_other_item_type(): void
+    {
+        $item = $this->makeItem();
+        $skullStatus = Status::where('item_type', 'skull')->where('name', 'Whitening')->value('id');
+
+        Livewire::test(ItemShow::class, ['item' => $item])->call('setStatus', $skullStatus)->assertNotFound();
+        $this->assertSame('Received', $item->fresh()->status->name);
+    }
+
+    public function test_send_out_and_return(): void
+    {
+        $item = $this->makeItem();
+
+        Livewire::test(ItemShow::class, ['item' => $item])->set('sendOutTo', 'Valley Tannery')->call('sendOut');
+        $this->assertSame('Valley Tannery', $item->fresh()->sent_out_to);
+        $this->get('/board?show=out')->assertSee('00017522');
+
+        Livewire::test(ItemShow::class, ['item' => $item->fresh()])->call('markReturned');
+        $this->assertNull($item->fresh()->sent_out_to);
+    }
+
+    public function test_payments_reduce_balance(): void
+    {
+        $item = $this->makeItem();
+
+        Livewire::test(BatchShow::class, ['batch' => $item->batch])->set('amount', '250.00')->call('addPayment')->assertHasNoErrors();
+
+        $this->assertSame(0, $item->batch->fresh()->load('items', 'payments')->balanceCents());
+    }
+
+    public function test_settings_can_add_and_reorder_statuses(): void
+    {
+        Livewire::test(Settings::class)->set('newName', 'Pickling')->call('add')->assertHasNoErrors();
+
+        $names = Status::forType('hide')->pluck('name')->all();
+        $this->assertSame(['Received', 'Fleshing', 'Tanning', 'Drying/Finishing', 'Pickling', 'Ready for pickup', 'Picked up'], $names);
+
+        $pickling = Status::where('name', 'Pickling')->value('id');
+        Livewire::test(Settings::class)->call('move', $pickling, -1);
+        $this->assertSame('Pickling', Status::forType('hide')->pluck('name')[3]);
+    }
+
+    public function test_status_in_use_cannot_be_deleted(): void
+    {
+        $item = $this->makeItem();
+
+        Livewire::test(Settings::class)->call('remove', $item->status_id)->assertHasErrors("names.{$item->status_id}");
+        $this->assertModelExists($item->status);
+    }
+
+    public function test_photos_require_login(): void
+    {
+        $item = $this->makeItem();
+        Livewire::test(ItemShow::class, ['item' => $item])->set('newPhotos', [UploadedFile::fake()->image('a.jpg')]);
+        $photo = $item->photos()->sole();
+
+        $this->get($photo->url())->assertOk();
+        auth()->logout();
+        $this->get($photo->url())->assertRedirect('/login');
+    }
+}

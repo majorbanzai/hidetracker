@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Deploy Hide Tracker to DreamHost shared hosting.
+#   ./deploy.sh setup   one-time: composer, .env, storage dirs, PHP upload limits
+#   ./deploy.sh         build, test, upload, migrate
+set -euo pipefail
+
+HOST="${DEPLOY_HOST:-maelstream}"          # ssh alias from ~/.ssh/config
+DIR="${DEPLOY_DIR:-hides.mael.stream}"     # app root in the remote home dir; web dir = $DIR/public
+PHP="/usr/local/php84/bin/php"             # server CLI default is older; Laravel 13 needs 8.3+
+COMPOSER="$PHP \$HOME/bin/composer.phar"
+
+cd "$(dirname "$0")"
+
+remote() { ssh "$HOST" "cd $DIR && $*"; }
+
+upload() {
+    rsync -az --delete --exclude-from=.deployignore ./ "$HOST:$DIR/"
+}
+
+if [[ "${1:-}" == "setup" ]]; then
+    ssh "$HOST" "mkdir -p \$HOME/bin $DIR"
+    ssh "$HOST" "[ -f \$HOME/bin/composer.phar ] || (cd \$HOME/bin && curl -sS https://getcomposer.org/installer | $PHP)"
+    upload
+    remote "mkdir -p storage/app/photos storage/app/private storage/framework/{cache/data,sessions,views} storage/logs bootstrap/cache"
+    remote "[ -f .env ] || cp .env.production.example .env"
+    remote "$COMPOSER install --no-dev --optimize-autoloader --no-interaction"
+    remote "grep -q '^APP_KEY=base64' .env || $PHP artisan key:generate --force"
+    # Allow full-size phone photos (resized server-side after upload).
+    ssh "$HOST" "mkdir -p \$HOME/.php/8.4 && printf 'upload_max_filesize = 25M\npost_max_size = 30M\nmemory_limit = 256M\n' > \$HOME/.php/8.4/phprc"
+    echo
+    echo "Next: ssh $HOST, edit $DIR/.env with the MySQL host/name/user/password, then run ./deploy.sh"
+    echo "Then create the login:  ssh -t $HOST 'cd $DIR && $PHP artisan shop:login'"
+    exit 0
+fi
+
+echo "→ Building assets"
+npm run build >/dev/null
+
+echo "→ Running tests"
+php artisan test
+
+echo "→ Uploading"
+upload
+
+echo "→ Installing dependencies & migrating"
+remote "$COMPOSER install --no-dev --optimize-autoloader --no-interaction --quiet"
+remote "$PHP artisan migrate --force"
+remote "$PHP artisan optimize"
+
+echo "✓ Deployed to https://hides.mael.stream"

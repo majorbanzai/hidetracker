@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* Leather / tan palette */
+    --color-hide-50: #faf6f1;
+    --color-hide-100: #f2e8dc;
+    --color-hide-200: #e4cfb6;
+    --color-hide-300: #d2b08a;
+    --color-hide-400: #bf8f5f;
+    --color-hide-500: #a8743f;
+    --color-hide-600: #8c5c30;
+    --color-hide-700: #6f4727;
+    --color-hide-800: #523421;
+    --color-hide-900: #3a2518;
+}
+
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-base font-semibold transition active:scale-[.98] disabled:opacity-50;
+}
+@utility btn-primary {
+    @apply btn bg-hide-700 text-white hover:bg-hide-800;
+}
+@utility btn-secondary {
+    @apply btn border border-stone-300 bg-white text-stone-800 hover:bg-stone-50;
+}
+@utility btn-danger {
+    @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50;
+}
+@utility card {
+    @apply rounded-2xl border border-stone-200 bg-white p-4 shadow-sm;
+}
+@utility label {
+    @apply mb-1 block text-sm font-medium text-stone-600;
+}
+@utility input {
+    @apply block w-full rounded-xl border border-stone-300 bg-white px-3 py-3 text-base text-stone-900 shadow-sm focus:border-hide-500 focus:ring-2 focus:ring-hide-200 focus:outline-none;
+}
+@utility error {
+    @apply mt-1 text-sm text-red-600;
+}
+@utility pill {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
+}
+@utility section-title {
+    @apply mb-2 text-xs font-semibold tracking-wider text-stone-500 uppercase;
+}
+
+/* iOS home-screen app: respect the notch and home indicator */
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+[x-cloak] { display: none !important; }
