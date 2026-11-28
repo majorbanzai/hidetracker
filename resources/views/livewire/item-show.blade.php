@@ -1,8 +1,20 @@
 @php $customer = $item->batch->customer; @endphp
 <div class="space-y-5">
     <div>
-        <a href="{{ route('batches.show', $item->batch) }}" wire:navigate class="text-sm font-medium text-hide-700">← {{ $customer->name }} · {{ $item->batch->label() }}</a>
-        <div class="mt-1 flex items-start justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+            <a href="{{ route('customers.show', $customer) }}" wire:navigate
+               class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white px-3 py-1.5 font-medium text-stone-700 ring-1 ring-stone-300 hover:bg-stone-50">
+                <svg class="size-4 shrink-0 text-stone-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-1a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v1M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg>
+                <span class="truncate">{{ $customer->name }}</span>
+            </a>
+            <a href="{{ route('batches.show', $item->batch) }}" wire:navigate
+               class="inline-flex max-w-full items-center gap-1 rounded-full bg-hide-100 px-3 py-1.5 font-bold text-hide-800 ring-1 ring-hide-300 hover:bg-hide-200">
+                <span class="font-medium text-hide-600">Batch</span>
+                <span class="truncate">{{ $item->batch->label() }}</span>
+                <svg class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"/></svg>
+            </a>
+        </div>
+        <div class="mt-3 flex items-start justify-between gap-3">
             <div>
                 <h1 class="font-mono text-3xl font-bold">#{{ $item->tag_number }}</h1>
                 <p class="text-lg text-stone-700">{{ $item->title() }}{{ $item->service ? ' · '.$item->service : '' }}</p>

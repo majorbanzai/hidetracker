@@ -37,11 +37,23 @@
     </div>
     @forelse ($customer->batches as $batch)
         <section class="card p-1" wire:key="b-{{ $batch->id }}">
-            <a href="{{ route('batches.show', $batch) }}" wire:navigate class="flex items-center justify-between px-3 pt-2 pb-1">
-                <span class="font-semibold">{{ $batch->label() }} · {{ $batch->received_on->format('M j, Y') }}</span>
-                @if ($batch->balanceCents() > 0)
-                    <span class="text-sm font-semibold text-red-700">{{ \App\Support\Money::format($batch->balanceCents()) }} due</span>
-                @endif
+            <a href="{{ route('batches.show', $batch) }}" wire:navigate
+               class="mb-1 flex items-center justify-between gap-3 rounded-xl bg-hide-100 px-3 py-2.5 hover:bg-hide-200 active:bg-hide-200">
+                <div class="min-w-0">
+                    <div class="truncate text-lg font-bold text-hide-800">{{ $batch->label() }}</div>
+                    <div class="text-xs text-stone-600">
+                        Received {{ $batch->received_on->format('M j, Y') }} · {{ $batch->items->count() }} {{ Str::plural('item', $batch->items->count()) }}
+                    </div>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                    @if ($batch->balanceCents() > 0)
+                        <span class="pill bg-red-100 text-red-700">{{ \App\Support\Money::format($batch->balanceCents()) }} due</span>
+                    @endif
+                    <span class="flex items-center text-sm font-semibold text-hide-700">
+                        View
+                        <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"/></svg>
+                    </span>
+                </div>
             </a>
             <div class="divide-y divide-stone-100">
                 @foreach ($batch->items as $item)
