@@ -31,7 +31,8 @@ class WorkflowTest extends TestCase
 
     private function makeItem(string $tag = '00017522', string $type = 'hide', string $statusName = 'Received'): Item
     {
-        $batch = Batch::create(['customer_id' => Customer::create(['name' => 'Dale Hunter', 'phone' => '(406) 555-0101'])->id, 'received_on' => today()]);
+        $customer = Customer::firstOrCreate(['name' => 'Dale Hunter'], ['phone' => '(406) 555-0101']);
+        $batch = Batch::create(['customer_id' => $customer->id, 'name' => 'NOV26', 'received_on' => today()]);
 
         return $batch->items()->create([
             'tag_number' => $tag,
@@ -182,6 +183,66 @@ class WorkflowTest extends TestCase
 
         Livewire::test(Settings::class)->call('remove', $item->status_id)->assertHasErrors("names.{$item->status_id}");
         $this->assertModelExists($item->status);
+    }
+
+    public function test_batch_name_defaults_to_month_year_and_label_appends_id(): void
+    {
+        $this->travelTo('2026-11-28');
+
+        $component = Livewire::test(Intake::class)->assertSet('batchName', 'NOV26');
+
+        // Default follows the received date until the user types a name.
+        $component->set('receivedOn', '2026-10-03')->assertSet('batchName', 'OCT26');
+
+        $component->call('startNewCustomer')->set('customer.name', 'Marcy Fields')
+            ->set('items.0.tag', '00017600')->call('save')->assertHasNoErrors();
+
+        $batch = Batch::sole();
+        $this->assertSame('OCT26', $batch->name);
+        $this->assertSame('OCT26-'.$batch->id, $batch->label());
+        $this->get('/board?q=OCT26-'.$batch->id)->assertSee('00017600');
+
+        // A typed name sticks even if the date changes afterwards.
+        Livewire::test(Intake::class)->set('batchName', 'Elk camp')->set('receivedOn', '2026-09-01')->assertSet('batchName', 'Elk camp');
+    }
+
+    public function test_intake_can_add_items_to_an_existing_open_batch(): void
+    {
+        $item = $this->makeItem('00017522');
+
+        Livewire::test(Intake::class)
+            ->call('selectCustomer', $item->batch->customer_id)
+            ->assertSee($item->batch->label())
+            ->set('addToBatchId', (string) $item->batch_id)
+            ->set('items.0.tag', '00017523')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('batches.show', $item->batch_id));
+
+        $this->assertSame(1, Batch::count());
+        $this->assertSame(2, $item->batch->items()->count());
+    }
+
+    public function test_cannot_add_items_to_another_hunters_batch(): void
+    {
+        $item = $this->makeItem();
+        $other = Customer::create(['name' => 'Someone Else']);
+
+        Livewire::test(Intake::class)
+            ->call('selectCustomer', $other->id)
+            ->set('addToBatchId', (string) $item->batch_id)
+            ->set('items.0.tag', '00017530')
+            ->call('save')
+            ->assertHasErrors('addToBatchId');
+    }
+
+    public function test_batch_can_be_renamed(): void
+    {
+        $batch = $this->makeItem()->batch;
+
+        Livewire::test(BatchShow::class, ['batch' => $batch])->call('edit')->set('name', 'DEC26')->call('save')->assertHasNoErrors();
+
+        $this->assertSame('DEC26-'.$batch->id, $batch->fresh()->label());
     }
 
     public function test_photos_require_login(): void

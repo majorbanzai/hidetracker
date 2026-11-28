@@ -71,6 +71,14 @@
         </div>
         @if ($editing)
             <form wire:submit="save" class="grid grid-cols-2 gap-3">
+                <div class="col-span-2">
+                    <label class="label">Batch name</label>
+                    <div class="flex items-center gap-2">
+                        <input wire:model="name" class="input flex-1" maxlength="50" autocomplete="off">
+                        <span class="shrink-0 font-mono text-stone-500">-{{ $batch->id }}</span>
+                    </div>
+                    @error('name') <p class="error">{{ $message }}</p> @enderror
+                </div>
                 <div><label class="label">Received</label><input wire:model="receivedOn" type="date" class="input"></div>
                 <div><label class="label">Est. done by</label><input wire:model="dueOn" type="date" class="input"></div>
                 <div class="col-span-2"><label class="label">Notes</label><textarea wire:model="notes" rows="3" class="input"></textarea></div>

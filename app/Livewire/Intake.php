@@ -25,6 +25,14 @@ class Intake extends Component
     #[Url(as: 'batch')]
     public ?int $batchId = null;
 
+    /** Existing open batch picked in the form (alternative to starting a new batch). */
+    public string $addToBatchId = '';
+
+    /** User-entered batch name; displayed with the id appended, e.g. NOV26-37. */
+    public string $batchName = '';
+
+    public bool $batchNameEdited = false;
+
     #[Url(as: 'customer')]
     public ?int $customerId = null;
 
@@ -55,6 +63,7 @@ class Intake extends Component
     public function mount(): void
     {
         $this->receivedOn = today()->toDateString();
+        $this->batchName = Batch::defaultName($this->receivedOn);
 
         if ($this->batchId) {
             $batch = Batch::findOrFail($this->batchId);
@@ -98,22 +107,44 @@ class Intake extends Component
         $this->photos[$index] = array_values($this->photos[$index]);
     }
 
+    public function updatedBatchName(): void
+    {
+        $this->batchNameEdited = true;
+    }
+
+    /** Keep the default MMMYY name in step with the received date until the user types their own. */
+    public function updatedReceivedOn(): void
+    {
+        if (! $this->batchNameEdited && $this->receivedOn) {
+            $this->batchName = Batch::defaultName($this->receivedOn);
+        }
+    }
+
+    /** The batch items will be added to, if not creating a new one. */
+    public function targetBatchId(): ?int
+    {
+        return $this->batchId ?: ((int) $this->addToBatchId ?: null);
+    }
+
     public function selectCustomer(int $id): void
     {
         $this->customerId = $id;
         $this->newCustomer = false;
         $this->customerSearch = '';
+        $this->addToBatchId = '';
     }
 
     public function clearCustomer(): void
     {
         $this->customerId = null;
+        $this->addToBatchId = '';
     }
 
     public function startNewCustomer(): void
     {
         $this->newCustomer = true;
         $this->customerId = null;
+        $this->addToBatchId = '';
         $this->customer['name'] = preg_match('/\d{3}/', $this->customerSearch) ? '' : $this->customerSearch;
         $this->customer['phone'] = preg_match('/\d{3}/', $this->customerSearch) ? $this->customerSearch : '';
     }
@@ -128,7 +159,9 @@ class Intake extends Component
             'customer.phone' => ['nullable', 'string', 'max:32'],
             'customer.email' => ['nullable', 'email', 'max:255'],
             'customer.address' => ['nullable', 'string', 'max:1000'],
-            'receivedOn' => [Rule::requiredIf(! $this->batchId), 'nullable', 'date'],
+            'addToBatchId' => ['nullable', Rule::exists('batches', 'id')->where('customer_id', $this->customerId)],
+            'batchName' => [Rule::requiredIf(! $this->targetBatchId()), 'nullable', 'string', 'max:50'],
+            'receivedOn' => [Rule::requiredIf(! $this->targetBatchId()), 'nullable', 'date'],
             'dueOn' => ['nullable', 'date'],
             'deposit' => ['nullable', 'regex:/^\$?[\d,]*(\.\d{0,2})?$/'],
             'items' => ['required', 'array', 'min:1'],
@@ -158,6 +191,7 @@ class Intake extends Component
             'items.*.tag.unique' => 'This tag is already on another item.',
             'items.*.price.regex' => 'Enter a dollar amount, like 150 or 150.00.',
             'deposit.regex' => 'Enter a dollar amount, like 50 or 50.00.',
+            'batchName.required' => 'Give the batch a name.',
         ];
     }
 
@@ -171,8 +205,8 @@ class Intake extends Component
         }
 
         $batch = DB::transaction(function () use ($initial) {
-            if ($this->batchId) {
-                $batch = Batch::findOrFail($this->batchId);
+            if ($this->targetBatchId()) {
+                $batch = Batch::findOrFail($this->targetBatchId());
             } else {
                 $customerId = $this->newCustomer
                     ? Customer::create(array_map(fn ($v) => $v === '' ? null : $v, $this->customer))->id
@@ -180,6 +214,7 @@ class Intake extends Component
 
                 $batch = Batch::create([
                     'customer_id' => $customerId,
+                    'name' => trim($this->batchName),
                     'received_on' => $this->receivedOn,
                     'due_on' => $this->dueOn ?: null,
                     'notes' => $this->notes ?: null,
@@ -226,7 +261,11 @@ class Intake extends Component
     public function render()
     {
         return view('livewire.intake', [
-            'batch' => $this->batchId ? Batch::with('customer')->find($this->batchId) : null,
+            'batch' => $this->targetBatchId() ? Batch::with('customer')->find($this->targetBatchId()) : null,
+            'lockedBatch' => (bool) $this->batchId,
+            'openBatches' => $this->customerId && ! $this->batchId
+                ? Batch::where('customer_id', $this->customerId)->open()->withCount('items')->latest('received_on')->latest('id')->get()
+                : collect(),
             'selectedCustomer' => $this->customerId ? Customer::find($this->customerId) : null,
             'matches' => strlen(trim($this->customerSearch)) >= 2
                 ? Customer::search($this->customerSearch)->orderBy('name')->limit(8)->get()

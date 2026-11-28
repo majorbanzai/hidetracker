@@ -36,6 +36,9 @@ class Board extends Component
                     ->where('tag_number', 'like', "%{$term}%")
                     ->orWhere('species', 'like', "%{$term}%")
                     ->orWhere('game_tag', 'like', "%{$term}%")
+                    ->orWhereHas('batch', fn (Builder $b) => $b->where('name', 'like', "%{$term}%"))
+                    // Full batch label like NOV26-37 -> batch id 37
+                    ->when(preg_match('/-(\d+)$/', $term, $m), fn (Builder $q) => $q->orWhere('batch_id', (int) $m[1]))
                     ->orWhereHas('batch.customer', fn (Builder $c) => $c->search($term)));
             })
             ->orderByRaw('due_on is null, due_on')

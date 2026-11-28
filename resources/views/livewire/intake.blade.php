@@ -12,7 +12,7 @@
         <section class="card space-y-3">
             <h2 class="section-title">Hunter</h2>
 
-            @if ($batch)
+            @if ($lockedBatch && $batch)
                 <p class="font-semibold">{{ $batch->customer->name }}</p>
             @elseif ($selectedCustomer)
                 <div class="flex items-center justify-between gap-3 rounded-xl bg-hide-50 p-3">
@@ -60,6 +60,27 @@
                 <button type="button" wire:click="startNewCustomer" class="btn-secondary w-full">+ New hunter{{ $customerSearch ? ': '.$customerSearch : '' }}</button>
             @endif
         </section>
+
+        {{-- New batch, or add to one of this hunter's open batches --}}
+        @if ($openBatches->isNotEmpty())
+            <section class="card space-y-2">
+                <h2 class="section-title">Add to</h2>
+                <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-stone-300 px-3 py-3 has-checked:border-hide-600 has-checked:bg-hide-50">
+                    <input type="radio" wire:model.live="addToBatchId" value="" class="size-5 accent-hide-700">
+                    <span class="font-medium">New batch</span>
+                </label>
+                @foreach ($openBatches as $open)
+                    <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-stone-300 px-3 py-3 has-checked:border-hide-600 has-checked:bg-hide-50" wire:key="open-{{ $open->id }}">
+                        <input type="radio" wire:model.live="addToBatchId" value="{{ $open->id }}" class="size-5 accent-hide-700">
+                        <span>
+                            <span class="font-medium">{{ $open->label() }}</span>
+                            <span class="text-sm text-stone-500">· {{ $open->items_count }} {{ Str::plural('item', $open->items_count) }} · received {{ $open->received_on->format('M j') }}</span>
+                        </span>
+                    </label>
+                @endforeach
+                @error('addToBatchId') <p class="error">{{ $message }}</p> @enderror
+            </section>
+        @endif
 
         {{-- Items --}}
         @foreach ($items as $i => $row)
@@ -140,9 +161,18 @@
             <section class="card space-y-3">
                 <h2 class="section-title">Batch</h2>
                 <div class="grid grid-cols-2 gap-3">
+                    <div class="col-span-2">
+                        <label class="label">Batch name</label>
+                        <div class="flex items-center gap-2">
+                            <input wire:model.blur="batchName" class="input flex-1" maxlength="50" autocomplete="off">
+                            <span class="shrink-0 font-mono text-stone-500">-#</span>
+                        </div>
+                        <p class="mt-1 text-xs text-stone-500">A unique number is added after saving, e.g. {{ $batchName ?: 'NOV26' }}-42.</p>
+                        @error('batchName') <p class="error">{{ $message }}</p> @enderror
+                    </div>
                     <div>
                         <label class="label">Received</label>
-                        <input wire:model="receivedOn" type="date" class="input">
+                        <input wire:model.live="receivedOn" type="date" class="input">
                     </div>
                     <div>
                         <label class="label">Est. done by</label>

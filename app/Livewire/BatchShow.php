@@ -24,6 +24,8 @@ class BatchShow extends Component
 
     public bool $editing = false;
 
+    public string $name = '';
+
     public string $receivedOn = '';
 
     public string $dueOn = '';
@@ -61,6 +63,7 @@ class BatchShow extends Component
 
     public function edit(): void
     {
+        $this->name = $this->batch->name ?? '';
         $this->receivedOn = $this->batch->received_on->toDateString();
         $this->dueOn = $this->batch->due_on?->toDateString() ?? '';
         $this->notes = $this->batch->notes ?? '';
@@ -69,11 +72,11 @@ class BatchShow extends Component
 
     public function save(): void
     {
-        $this->validate(['receivedOn' => 'required|date', 'dueOn' => 'nullable|date', 'notes' => 'nullable|string|max:2000']);
+        $this->validate(['name' => 'required|string|max:50', 'receivedOn' => 'required|date', 'dueOn' => 'nullable|date', 'notes' => 'nullable|string|max:2000']);
 
         DB::transaction(function () {
             $oldDue = $this->batch->due_on?->toDateString();
-            $this->batch->update(['received_on' => $this->receivedOn, 'due_on' => $this->dueOn ?: null, 'notes' => $this->notes ?: null]);
+            $this->batch->update(['name' => trim($this->name), 'received_on' => $this->receivedOn, 'due_on' => $this->dueOn ?: null, 'notes' => $this->notes ?: null]);
 
             // Items that still followed the batch due date move with it.
             if ($oldDue !== ($this->dueOn ?: null)) {
