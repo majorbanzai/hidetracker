@@ -1,6 +1,7 @@
 # Hide Tracker
 
 Tracks hides and skulls through the tanning shop. See [REQUIREMENTS.md](REQUIREMENTS.md).
+New to the stack? Read [How the stack fits together](docs/STACK.md).
 
 **Stack:** Laravel 13 · Livewire 4 · Tailwind 4 · MySQL (prod) / SQLite (dev) · installable PWA.
 
