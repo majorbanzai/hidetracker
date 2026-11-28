@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\Item;
 use App\Models\Status;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Session;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -21,6 +22,43 @@ class Board extends Component
 
     #[Url(as: 'q')]
     public string $search = '';
+
+    /** Sort within each status group. Remembered for the session. */
+    #[Session]
+    public string $sort = 'due';
+
+    public const SORTS = [
+        'due' => 'Due date',
+        'oldest' => 'Oldest first',
+        'newest' => 'Newest first',
+        'tag' => 'Tag #',
+        'hunter' => 'Hunter',
+        'batch' => 'Batch',
+    ];
+
+    public function updatedSort(): void
+    {
+        if (! array_key_exists($this->sort, self::SORTS)) {
+            $this->sort = 'due';
+        }
+    }
+
+    /** Ordered [key extractor, direction] pairs; later pairs break ties. @return array<int, array{0: callable, 1: string}> */
+    private function sortRules(): array
+    {
+        $tag = [fn (Item $i) => $i->tag_number, 'asc'];
+        $received = fn (Item $i) => $i->batch->received_on->toDateString().'|'.str_pad((string) $i->batch_id, 10, '0', STR_PAD_LEFT);
+
+        return match ($this->sort) {
+            'oldest' => [[$received, 'asc'], $tag],
+            'newest' => [[$received, 'desc'], $tag],
+            'tag' => [$tag],
+            'hunter' => [[fn (Item $i) => mb_strtolower($i->batch->customer->name), 'asc'], [$received, 'asc'], $tag],
+            'batch' => [[fn (Item $i) => mb_strtolower($i->batch->name ?? ''), 'asc'], [fn (Item $i) => $i->batch_id, 'asc'], $tag],
+            // Due date: soonest first, items without a date last.
+            default => [[fn (Item $i) => $i->due_on?->toDateString() ?? '9999-12-31', 'asc'], $tag],
+        };
+    }
 
     public function render()
     {
@@ -41,9 +79,18 @@ class Board extends Component
                     ->when(preg_match('/-(\d+)$/', $term, $m), fn (Builder $q) => $q->orWhere('batch_id', (int) $m[1]))
                     ->orWhereHas('batch.customer', fn (Builder $c) => $c->search($term)));
             })
-            ->orderByRaw('due_on is null, due_on')
-            ->orderBy('tag_number')
-            ->get();
+            ->get()
+            ->sort(function (Item $a, Item $b) use (&$rules) {
+                $rules ??= $this->sortRules();
+                foreach ($rules as [$key, $direction]) {
+                    if ($cmp = $key($a) <=> $key($b)) {
+                        return $direction === 'desc' ? -$cmp : $cmp;
+                    }
+                }
+
+                return 0;
+            })
+            ->values();
 
         $statuses = Status::query()
             ->where('stage', '!=', Status::STAGE_DONE)

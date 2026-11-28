@@ -245,6 +245,29 @@ class WorkflowTest extends TestCase
         $this->assertSame('DEC26-'.$batch->id, $batch->fresh()->label());
     }
 
+    public function test_board_shows_batch_and_sorts(): void
+    {
+        $received = Status::where('item_type', 'hide')->where('name', 'Received')->value('id');
+        $make = function (string $hunter, string $batchName, string $receivedOn, string $tag, ?string $due) use ($received) {
+            $batch = Batch::create(['customer_id' => Customer::create(['name' => $hunter])->id, 'name' => $batchName, 'received_on' => $receivedOn]);
+
+            return $batch->items()->create(['tag_number' => $tag, 'item_type' => 'hide', 'status_id' => $received, 'due_on' => $due]);
+        };
+        $a = $make('Zed', 'SEP26', '2026-09-01', '00000003', '2026-12-20');
+        $b = $make('Amy', 'NOV26', '2026-11-01', '00000001', null);
+        $c = $make('Mo', 'OCT26', '2026-10-01', '00000002', '2026-12-10');
+
+        $board = Livewire::test(\App\Livewire\Board::class)->assertSee($a->batch->label());
+
+        $board->set('sort', 'due')->assertSeeInOrder(['#00000002', '#00000003', '#00000001']);
+        $board->set('sort', 'oldest')->assertSeeInOrder(['#00000003', '#00000002', '#00000001']);
+        $board->set('sort', 'newest')->assertSeeInOrder(['#00000001', '#00000002', '#00000003']);
+        $board->set('sort', 'tag')->assertSeeInOrder(['#00000001', '#00000002', '#00000003']);
+        $board->set('sort', 'hunter')->assertSeeInOrder(['Amy', 'Mo', 'Zed']);
+        $board->set('sort', 'batch')->assertSeeInOrder(['NOV26-', 'OCT26-', 'SEP26-']);
+        $board->set('sort', 'bogus')->assertSet('sort', 'due');
+    }
+
     public function test_photos_require_login(): void
     {
         $item = $this->makeItem();

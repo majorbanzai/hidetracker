@@ -1,8 +1,16 @@
 <div class="space-y-4">
     <div class="flex items-center justify-between">
         <h1 class="text-2xl font-bold">Board</h1>
-        <span class="text-sm text-stone-500">{{ $total }} {{ Str::plural('item', $total) }}</span>
+        <label class="flex items-center gap-2 text-sm text-stone-600">
+            Sort
+            <select wire:model.live="sort" class="rounded-lg border border-stone-300 bg-white px-2 py-1.5 text-sm font-medium text-stone-800">
+                @foreach (\App\Livewire\Board::SORTS as $value => $label)
+                    <option value="{{ $value }}">{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
     </div>
+    <p class="-mt-2 text-sm text-stone-500">{{ $total }} {{ Str::plural('item', $total) }}</p>
 
     <input wire:model.live.debounce.300ms="search" type="search" class="input" placeholder="Search tag, hunter, species, game tag…">
 
@@ -27,7 +35,7 @@
             </button>
             <div x-show="open" class="card divide-y divide-stone-100 p-1">
                 @foreach ($group['items'] as $item)
-                    <x-item-row :item="$item" wire:key="item-{{ $item->id }}" />
+                    <x-item-row :item="$item" :show-batch="true" wire:key="item-{{ $item->id }}" />
                 @endforeach
             </div>
         </section>
