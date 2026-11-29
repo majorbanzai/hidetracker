@@ -9,4 +9,5 @@ See README.md (setup/deploy) and REQUIREMENTS.md (what the app does).
 - Status changes go through `Item::moveTo()` so history is logged.
 - Photos live on the private `photos` disk; never in `public/`.
 - Run `php artisan test` before deploying; `deploy.sh` does this too.
+- Commit before running `./deploy.sh`: it records the commit hash shown at the bottom of Settings (uncommitted deploys show `+changes`).
 - The user's shell aliases `rm`/`cp` to interactive mode; use `/bin/rm`, `/bin/cp`.
