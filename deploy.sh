@@ -50,4 +50,15 @@ remote "$COMPOSER install --no-dev --optimize-autoloader --no-interaction --quie
 remote "$PHP artisan migrate --force"
 remote "$PHP artisan optimize"
 
-echo "✓ Deployed to https://hides.mael.stream"
+# Record what's deployed (shown at the bottom of Settings). Written last, so a failed deploy doesn't claim success.
+COMMIT="$(git rev-parse --short HEAD)"
+if [[ -n "$(git status --porcelain)" ]]; then
+    COMMIT="$COMMIT+changes"
+    echo "  (note: deploying uncommitted changes; version shows as $COMMIT)"
+fi
+VERSION_FILE="$(mktemp)"
+printf '{"commit":"%s","deployed_at":"%s"}\n' "$COMMIT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$VERSION_FILE"
+rsync -q "$VERSION_FILE" "$HOST:$DIR/storage/app/deploy.json"
+/bin/rm -f "$VERSION_FILE"
+
+echo "✓ Deployed $COMMIT to https://hides.mael.stream"

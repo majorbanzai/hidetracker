@@ -64,4 +64,12 @@
         @csrf
         <button class="btn-danger w-full">Sign out</button>
     </form>
+
+    <p class="pb-2 text-center text-xs text-stone-500">
+        @if ($version)
+            Version <span class="font-mono">{{ $version['commit'] }}</span>@if ($version['deployed_at']) · deployed {{ $version['deployed_at']->format('M j, Y g:ia') }}@endif
+        @else
+            Development build
+        @endif
+    </p>
 </div>

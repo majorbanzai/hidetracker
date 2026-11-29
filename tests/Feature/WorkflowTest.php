@@ -273,6 +273,21 @@ class WorkflowTest extends TestCase
         $this->get('/')->assertSee('/version.js?v=', false)->assertSee('data-navigate-track', false);
     }
 
+    public function test_settings_shows_deployed_version(): void
+    {
+        $path = \App\Support\AppVersion::path();
+        @unlink($path);
+        $this->get('/settings')->assertSee('Development build');
+
+        config(['app.timezone' => 'America/Denver']);
+        file_put_contents($path, json_encode(['commit' => 'abc1234', 'deployed_at' => '2026-11-28T22:42:00Z']));
+        try {
+            $this->get('/settings')->assertSee('abc1234')->assertSee('Nov 28, 2026 3:42pm');
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function test_photos_require_login(): void
     {
         $item = $this->makeItem();

@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Item;
 use App\Models\Status;
+use App\Support\AppVersion;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -122,6 +123,7 @@ class Settings extends Component
     {
         return view('livewire.settings', [
             'statuses' => Status::forType($this->type)->withCount('items')->get(),
+            'version' => AppVersion::current(),
         ]);
     }
 }
