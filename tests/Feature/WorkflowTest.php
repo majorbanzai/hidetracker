@@ -268,6 +268,11 @@ class WorkflowTest extends TestCase
         $board->set('sort', 'bogus')->assertSet('sort', 'due');
     }
 
+    public function test_pages_carry_a_build_version_for_pwa_reloads(): void
+    {
+        $this->get('/')->assertSee('/version.js?v=', false)->assertSee('data-navigate-track', false);
+    }
+
     public function test_photos_require_login(): void
     {
         $item = $this->makeItem();

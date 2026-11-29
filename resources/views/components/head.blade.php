@@ -9,5 +9,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Hides">
+@php
+    $manifest = public_path('build/manifest.json');
+    $buildVersion = is_file($manifest) ? substr(md5_file($manifest), 0, 12) : 'dev';
+@endphp
+<script src="/version.js?v={{ $buildVersion }}" data-navigate-track></script>
 @fonts
 @vite(['resources/css/app.css', 'resources/js/app.js'])
