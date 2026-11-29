@@ -28,6 +28,8 @@ In the DreamHost panel: site `hides.mael.stream`, PHP **8.4**, web directory `hi
 ssh -t maelstream 'cd hides.mael.stream && /usr/local/php84/bin/php artisan shop:login'
 ```
 
+After a deploy, open apps on phones update themselves: template/PHP changes show on the next tap, and CSS/JS changes trigger one automatic full reload on the next tap (via `public/version.js`, see `components/head.blade.php`). If a phone ever looks stale, swipe the app closed and reopen it.
+
 Photos are stored privately in `storage/app/photos` (served only to logged-in users), and are not touched by deploys.
 
 ## Where things are
